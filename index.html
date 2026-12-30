@@ -53,7 +53,7 @@ const SUPABASE_ANON_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYm
 const sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY),$=id=>document.getElementById(id),pad=n=>String(n).padStart(2,'0');
 let leadNotes={};let selectedService='初步諮詢',selectedDate='',selectedChoices=new Set(),openRows=[];let viewDate=new Date();viewDate=new Date(viewDate.getFullYear(),viewDate.getMonth(),1);
 const iso=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
-const HOLIDAYS_2026={
+const HOLIDAYS={
 '2026-01-01':'元旦',
 '2026-02-14':'春節假期','2026-02-15':'春節假期','2026-02-16':'春節假期','2026-02-17':'春節','2026-02-18':'春節','2026-02-19':'春節','2026-02-20':'春節假期','2026-02-21':'春節假期','2026-02-22':'春節假期',
 '2026-02-27':'和平紀念日補假','2026-02-28':'和平紀念日',
@@ -63,7 +63,42 @@ const HOLIDAYS_2026={
 '2026-09-25':'中秋節','2026-09-28':'教師節／孔子誕辰紀念日',
 '2026-10-09':'國慶日補假','2026-10-10':'國慶日',
 '2026-10-25':'臺灣光復暨金門古寧頭大捷紀念日','2026-10-26':'光復紀念日補假',
-'2026-12-25':'行憲紀念日'
+'2026-12-25':'行憲紀念日',
+'2027-01-01':'元旦連假',
+'2027-01-02':'元旦連假',
+'2027-01-03':'元旦連假',
+'2027-02-04':'春節連假',
+'2027-02-05':'春節連假',
+'2027-02-06':'春節連假',
+'2027-02-07':'春節連假',
+'2027-02-08':'春節連假',
+'2027-02-09':'春節連假',
+'2027-02-10':'春節連假',
+'2027-02-27':'和平紀念日連假',
+'2027-02-28':'和平紀念日連假',
+'2027-03-01':'和平紀念日連假',
+'2027-04-03':'兒童節／清明節連假',
+'2027-04-04':'兒童節／清明節連假',
+'2027-04-05':'兒童節／清明節連假',
+'2027-04-06':'兒童節／清明節連假',
+'2027-04-30':'勞動節連假',
+'2027-05-01':'勞動節連假',
+'2027-05-02':'勞動節連假',
+'2027-06-09':'端午節',
+'2027-09-15':'中秋節',
+'2027-09-28':'教師節',
+'2027-10-09':'國慶日連假',
+'2027-10-10':'國慶日連假',
+'2027-10-11':'國慶日連假',
+'2027-10-23':'光復紀念日連假',
+'2027-10-24':'臺灣光復暨金門古寧頭大捷紀念日連假',
+'2027-10-25':'臺灣光復暨金門古寧頭大捷紀念日連假',
+'2027-12-24':'行憲紀念日連假',
+'2027-12-25':'行憲紀念日連假',
+'2027-12-26':'行憲紀念日連假',
+'2027-12-31':'元旦連假',
+'2028-01-01':'元旦連假',
+'2028-01-02':'元旦連假'
 };
 function showNotice(msg,ok=true){const n=$('notice');n.style.display='block';n.style.background=ok?'#edf6f0':'#fff0ee';n.style.color=ok?'#275a42':'#8b3d32';n.innerHTML=msg}
 function safeText(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])).replace(/\r?\n/g,'<br>')}
@@ -73,7 +108,7 @@ function renderLeadNote(){$('leadTimeNote').textContent=leadNotes[selectedServic
 async function loadSiteContent(){const {data:notes}=await sb.from('booking_lead_notes').select('service,note');leadNotes=Object.fromEntries((notes||[]).map(x=>[x.service,x.note]));renderLeadNote();for(const id of Object.values(contentMap)){const el=$(id);if(el){el.textContent='';el.classList.add('content-hidden')}}successMessage='';const {data,error}=await sb.from('site_content').select('*').order('sort_order');if(error)return;for(const row of data||[]){if(row.key==='success_message'){if(row.enabled)successMessage=row.value||'';continue}const id=contentMap[row.key],el=id&&$(id);if(!el)continue;el.textContent=row.value??'';el.classList.toggle('content-hidden',row.enabled===false);applyContentStyle(el,row)}}
 function monthRange(){const y=viewDate.getFullYear(),m=viewDate.getMonth(),last=new Date(y,m+1,0).getDate();return [`${y}-${pad(m+1)}-01`,`${y}-${pad(m+1)}-${pad(last)}`]}
 async function loadMonth(){selectedDate='';selectedChoices.clear();$('slots').innerHTML='';$('slotHint').style.display='block';updateChoiceCount();const [p_start,p_end]=monthRange();const {data,error}=await sb.rpc('get_open_slots_v3',{p_start,p_end,p_service:selectedService});if(error){openRows=[];renderCalendar();return showNotice('目前無法載入可預約時段：'+error.message,false)}openRows=data||[];renderCalendar()}
-function renderCalendar(){const y=viewDate.getFullYear(),m=viewDate.getMonth(),first=new Date(y,m,1).getDay(),last=new Date(y,m+1,0).getDate(),prevLast=new Date(y,m,0).getDate(),today=iso(new Date());$('monthLabel').textContent=`${y} 年 ${m+1} 月`;const availableDates=new Set(openRows.map(x=>String(x.slot_date)));let h='';for(let i=first-1;i>=0;i--)h+=`<div class="date muted">${prevLast-i}</div>`;for(let d=1;d<=last;d++){const ds=`${y}-${pad(m+1)}-${pad(d)}`,dow=new Date(y,m,d).getDay(),weekend=dow===0||dow===6,holiday=HOLIDAYS_2026[ds],cls=`${weekend?' weekend':''}${holiday?' holiday':''}`,label=holiday?`<span class="holiday-name">${holiday}</span>`:'';h+=ds<today||!availableDates.has(ds)?`<div class="date muted${cls}">${d}${label}</div>`:`<div class="date available${cls} ${selectedDate===ds?'selected':''}" data-date="${ds}">${d}${label}</div>`}const remain=(7-(first+last)%7)%7;for(let d=1;d<=remain;d++)h+=`<div class="date muted">${d}</div>`;$('dates').innerHTML=h;document.querySelectorAll('.date.available').forEach(el=>el.onclick=()=>pickDate(el.dataset.date))}
+function renderCalendar(){const y=viewDate.getFullYear(),m=viewDate.getMonth(),first=new Date(y,m,1).getDay(),last=new Date(y,m+1,0).getDate(),prevLast=new Date(y,m,0).getDate(),today=iso(new Date());$('monthLabel').textContent=`${y} 年 ${m+1} 月`;const availableDates=new Set(openRows.map(x=>String(x.slot_date)));let h='';for(let i=first-1;i>=0;i--)h+=`<div class="date muted">${prevLast-i}</div>`;for(let d=1;d<=last;d++){const ds=`${y}-${pad(m+1)}-${pad(d)}`,dow=new Date(y,m,d).getDay(),weekend=dow===0||dow===6,holiday=HOLIDAYS[ds],cls=`${weekend?' weekend':''}${holiday?' holiday':''}`,label=holiday?`<span class="holiday-name">${holiday}</span>`:'';h+=ds<today||!availableDates.has(ds)?`<div class="date muted${cls}">${d}${label}</div>`:`<div class="date available${cls} ${selectedDate===ds?'selected':''}" data-date="${ds}">${d}${label}</div>`}const remain=(7-(first+last)%7)%7;for(let d=1;d<=remain;d++)h+=`<div class="date muted">${d}</div>`;$('dates').innerHTML=h;document.querySelectorAll('.date.available').forEach(el=>el.onclick=()=>pickDate(el.dataset.date))}
 function updateChoiceCount(){const multi=selectedService==='現場丈量',count=$('choiceCount'),help=$('choiceHelp');if(help)help.textContent=multi?'可選不同日期與時段，最多 3 個。':'請選擇 1 個日期與時段。';if(count)count.textContent=multi?`已選 ${selectedChoices.size} / 3 個時段`:''}
 function pickDate(ds){selectedDate=ds;renderCalendar();const rows=openRows.filter(x=>String(x.slot_date)===ds);$('slots').innerHTML=rows.map(x=>{const t=String(x.slot_time).slice(0,5),key=`${ds}|${t}`,checked=selectedChoices.has(key);return `<label class="slot ${checked?'selected':''}"><input type="checkbox" value="${t}" ${checked?'checked':''}><span>${t}</span></label>`}).join('');$('slotHint').style.display=rows.length?'none':'block';document.querySelectorAll('.slot input').forEach(el=>el.onchange=()=>{const wrap=el.closest('.slot'),key=`${ds}|${el.value}`;if(el.checked){if(selectedService!=='現場丈量'){selectedChoices.clear();document.querySelectorAll('.slot input').forEach(x=>{if(x!==el){x.checked=false;x.closest('.slot').classList.remove('selected')}})}else if(selectedChoices.size>=3&&!selectedChoices.has(key)){el.checked=false;wrap.classList.remove('selected');return showNotice('現場丈量最多只能選擇 3 個日期＋時段。',false)}selectedChoices.add(key)}else selectedChoices.delete(key);wrap.classList.toggle('selected',el.checked);updateChoiceCount()});updateChoiceCount()}
 document.querySelectorAll('.service').forEach(el=>el.onclick=()=>{document.querySelectorAll('.service').forEach(x=>x.classList.remove('selected'));el.classList.add('selected');selectedService=el.dataset.service;renderLeadNote();selectedChoices.clear();updateChoiceCount();loadMonth()});
